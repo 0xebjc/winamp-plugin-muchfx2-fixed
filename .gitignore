@@ -1,0 +1,4 @@
+# Built files are published as GitHub release downloads, not committed
+build/
+release/
+*.o

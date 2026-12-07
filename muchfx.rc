@@ -1,0 +1,176 @@
+//Microsoft Developer Studio generated resource script.
+//
+#include "include/resource.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+// 2026: afxres.h is an MFC header that MinGW windres does not have
+#include <windows.h>
+#ifndef IDC_STATIC
+#define IDC_STATIC (-1)
+#endif
+
+/////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// Spanish (Castilian) (unknown sub-lang: 0xB) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ESS)
+#ifdef _WIN32
+LANGUAGE LANG_SPANISH, 0xB
+#pragma code_page(1252)
+#endif //_WIN32
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog
+//
+
+IDD_DIALOGABOUT DIALOGEX 0, 0, 186, 198
+STYLE DS_MODALFRAME | DS_SETFOREGROUND | WS_POPUP | WS_VISIBLE | WS_CAPTION | 
+    WS_SYSMENU
+CAPTION "About muchfx 0.9904 (2026 fix)"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDCANCEL,8,183,171,14
+    GROUPBOX        "Legal stuff",IDC_STATIC,5,2,176,178
+    LTEXT           "MuchFX © 1998-2001 by Marc S. Ressl                             © 2003 by Nehal Mistry",
+                    IDC_STATIC,11,11,155,18
+    GROUPBOX        "About",IDC_STATIC,5,44,176,69
+    LTEXT           "This plug-in allows to stack several plug-ins.",
+                    IDC_STATIC,11,55,150,8
+    LTEXT           "It also loads Winamp 1.x DSP plugins.",IDC_STATIC,12,67,
+                    120,8
+    GROUPBOX        "Usage",IDC_STATIC,5,108,176,71
+    LTEXT           "Keyboard:",IDC_STATIC,12,118,33,8
+    LTEXT           "+/INSERT: Adds",IDC_STATIC,47,118,58,8
+    LTEXT           "-/DELETE: Deletes",IDC_STATIC,48,128,62,8
+    LTEXT           "L: Loads",IDC_STATIC,48,138,27,8
+    LTEXT           "S: Saves",IDC_STATIC,90,138,30,8,0,WS_EX_RIGHT
+    LTEXT           "ENTER: Configures",IDC_STATIC,114,118,63,8
+    LTEXT           "SPACE: Toggles",IDC_STATIC,114,128,54,8,0,WS_EX_RIGHT
+    GROUPBOX        "Contact me",IDC_STATIC,5,148,176,30
+    LTEXT           "http://www.ressl.com.ar",IDC_STATIC,12,158,163,8
+    LTEXT           "Mail: muchfx@ressl.com.ar",IDC_STATIC,12,168,154,8
+    LTEXT           "R: Reloads",IDC_STATIC,133,138,36,8
+END
+
+IDD_DIALOGADD DIALOG FIXED IMPURE  0, 0, 254, 124
+STYLE DS_MODALFRAME | DS_SETFOREGROUND | WS_POPUP | WS_VISIBLE | WS_CAPTION | 
+    WS_SYSMENU
+CAPTION "Add Plug-in"
+FONT 8, "MS Sans Serif"
+BEGIN
+    GROUPBOX        "Sound Processing",IDC_STATIC,5,3,244,98
+    LTEXT           "&Library:",IDC_STATIC,12,17,24,8
+    LISTBOX         IDC_LIST,41,16,202,63,LBS_NOTIFY | LBS_SORT | WS_BORDER | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Module:",IDC_STATIC,12,83,27,8
+    COMBOBOX        IDC_MODULE,41,81,146,96,CBS_DROPDOWNLIST | WS_VSCROLL | 
+                    WS_TABSTOP
+    PUSHBUTTON      "C&onfigure",IDC_CONFIG,193,81,50,14
+    DEFPUSHBUTTON   "OK",IDOK,142,106,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,199,106,50,14
+END
+
+
+#ifdef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "resource.h\0"
+END
+
+2 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "#include ""afxres.h""\r\n"
+    "\0"
+END
+
+3 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "\r\n"
+    "\0"
+END
+
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Accelerator
+//
+
+IDR_ACCELERATOR ACCELERATORS DISCARDABLE 
+BEGIN
+    "?",            IDC_BUTTONABOUT,        ASCII,  NOINVERT
+    "C",            IDC_BUTTONCONFIG,       VIRTKEY, NOINVERT
+    "L",            IDC_BUTTONLOAD,         VIRTKEY, NOINVERT
+    "R",            IDC_BUTTONRELOAD,       VIRTKEY, NOINVERT
+    "S",            IDC_BUTTONSAVE,         VIRTKEY, NOINVERT
+    VK_ADD,         IDC_BUTTONADD,          VIRTKEY, NOINVERT
+    VK_DELETE,      IDC_BUTTONREM,          VIRTKEY, NOINVERT
+    VK_DOWN,        IDC_BUTTONDOWN,         VIRTKEY, NOINVERT
+    VK_DOWN,        IDC_BUTTONSCRLDOWN,     VIRTKEY, CONTROL, NOINVERT
+    VK_DOWN,        IDC_BUTTONMOVEDOWN,     VIRTKEY, ALT, NOINVERT
+    VK_END,         IDC_BUTTONEND,          VIRTKEY, NOINVERT
+    VK_F1,          IDC_BUTTONABOUT,        VIRTKEY, NOINVERT
+    VK_HOME,        IDC_BUTTONHOME,         VIRTKEY, NOINVERT
+    VK_INSERT,      IDC_BUTTONADD,          VIRTKEY, NOINVERT
+    VK_NEXT,        IDC_BUTTONPGDN,         VIRTKEY, NOINVERT
+    VK_PRIOR,       IDC_BUTTONPGUP,         VIRTKEY, NOINVERT
+    VK_RETURN,      IDC_BUTTONCONFIG,       VIRTKEY, NOINVERT
+    VK_SPACE,       IDC_BUTTONSEL,          VIRTKEY, NOINVERT
+    VK_SUBTRACT,    IDC_BUTTONREM,          VIRTKEY, NOINVERT
+    VK_UP,          IDC_BUTTONUP,           VIRTKEY, NOINVERT
+    VK_UP,          IDC_BUTTONSCRLUP,       VIRTKEY, CONTROL, NOINVERT
+    VK_UP,          IDC_BUTTONMOVEUP,       VIRTKEY, ALT, NOINVERT
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// DESIGNINFO
+//
+
+#ifdef APSTUDIO_INVOKED
+GUIDELINES DESIGNINFO DISCARDABLE 
+BEGIN
+    IDD_DIALOGADD, DIALOG
+    BEGIN
+        BOTTOMMARGIN, 119
+    END
+END
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Bitmap
+//
+
+IDB_BITMAP              BITMAP  DISCARDABLE     "skins/muchfx_main_skin.bmp"
+// 2026: alternative skin shipped with the source; not used by the code
+IDB_BITMAP_FUSION       BITMAP  DISCARDABLE     "skins/muchfx_fusion_skin.bmp"
+#endif    // Spanish (Castilian) (unknown sub-lang: 0xB) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+
+#ifndef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 3 resource.
+//
+
+
+/////////////////////////////////////////////////////////////////////////////
+#endif    // not APSTUDIO_INVOKED
+

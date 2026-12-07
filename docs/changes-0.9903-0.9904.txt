@@ -1,0 +1,128 @@
+muchfx 0.9904 (2026 fix) - dsp_muchfx.dll
+Based on muchfx 0.9902, Copyright (c) 2003, Nehal Mistry (MuchFX (c) 1998-2001 Marc S. Ressl).
+
+
+License:
+=============================================================================
+Copyright (c) 2003, Nehal Mistry
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+o Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer. 
+o Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution. 
+o Neither the name of the muchfx nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission. 
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+=============================================================================
+
+About:
+
+muchfx is a plugin stacker for winamp.
+
+Changes in 0.9903 (2026 fix)
+=============================================================================
+Robustness fixes so the stacker runs in Winamp 5.666 and WACUP on Windows
+10/11. Look and behaviour are unchanged except where noted. Built with
+MinGW-w64 (i686, GCC 10): "make" in the source folder. Every change in the
+source is marked "2026:".
+
+Crashes found in the 0.9902 crash dumps and fixed:
+o Add Plug-in dialog (GetAdd): the old code loaded EVERY dsp_*.dll in the
+  Plugins folder and called winampDSPGetHeader2() with no argument. Modern
+  plug-ins (dsp_sps.dll) use that argument as Winamp's window at once ->
+  instant crash in Winamp 5.666. Now the list is built from file names
+  (descriptions from the cache file when known); a plug-in is loaded only
+  when you select it, with Winamp's window as the argument, guarded.
+o The same scan loaded and FreeLibrary()'d dsp_muchfx.dll itself. In WACUP
+  this unloaded the stacker while its own dialog was running -> crash
+  executing freed code. The stacker no longer loads itself (or other
+  stackers: dsp_mfx2.dll, dsp_muchfx*.dll, dsp_multiple.dll,
+  dsp_stacker.dll), and its UI thread holds its own reference on the DLL
+  until it exits (FreeLibraryAndExitThread).
+
+Other changes:
+o winampDSPGetHeader2 is exported undecorated (cdecl, .def file) and takes
+  the HWND parameter; it still works when the host passes none.
+o Hosted modules get Winamp's main window as hwndParent (was the stacker's
+  own window, which cannot answer WM_WA_IPC queries correctly).
+o Every call into a hosted plug-in (LoadLibrary, GetHeader, getModule,
+  Init, Restart, Config, ModifySamples, Quit) is wrapped in a real Win32
+  structured-exception frame (src/guard.c). A plug-in that faults is
+  switched off, shown as "[crashed]", reported once, and never called or
+  unloaded again. Header/module/function pointers are checked first.
+o A plug-in that fails to load, returns no header or module, or whose Init
+  fails is skipped with a message; Quit is never called for a failed Init.
+o Header versions >= 0x20 are accepted as the 2.x layout; nothing past the
+  known fields is read or written. getModule() is asked for at most 64
+  modules.
+o Thread safety: the module chain is changed under a critical section that
+  ModifySamples also takes; modules are unlinked before Quit/FreeLibrary,
+  so the playback thread can never run code that is being unloaded.
+o After Quit, windows a plug-in left on the stacker's thread are destroyed;
+  if a window procedure of it is still installed elsewhere the DLL is left
+  loaded instead of unloaded.
+o Settings (plugin.ini, [MuchFX]) and the description cache (dsp_mfx2.pic)
+  are kept in Winamp's settings folder (<settings>\Plugins\), asked from
+  Winamp via IPC_GETINIDIRECTORY; old settings in the Plugins folder are
+  still read. Write failures are logged.
+o All fixed-size string buffers filled from paths, descriptions and
+  plugin.ini are bounded (several could overflow the stack before).
+o Removed the _DllMainCRTStartup stub that stopped the C runtime from
+  initialising; added DllMain.
+o Thread functions and window/dialog procedures use the correct calling
+  conventions and types.
+o quit(): no infinite waits, no lost WM_QUIT, answers messages sent to
+  Winamp's thread while waiting; closeup() always runs.
+o The window-move hook is installed only on Winamp's thread (never
+  system-wide); keyboard shortcuts apply only to the stacker window.
+o Window position no longer uninitialised on first start; windowshade is
+  never drawn on the desktop; list walks are bounded (no NULL walk after
+  Load); ModifySamples results are clamped to Winamp's buffer size; 1.x
+  modules are skipped for non-16-bit audio.
+o Load/Save dialogs: structure zeroed, Save can create a new file.
+o .rc builds with windres (afxres.h replaced, list box gets LBS_NOTIFY);
+  the unused fusion skin is included as bitmap 139.
+o Optional diagnostic log: create an empty file "dsp_muchfx.debug" beside
+  dsp_muchfx.dll (or set environment variable MUCHFX_DEBUG=1). One line
+  per step is appended to dsp_muchfx.log in Winamp's settings folder
+  (else %TEMP%). Off by default.
+o Version shown: "muchfx 0.9903 (2026 fix)".
+Known limits: crashes inside threads a plug-in creates itself are not
+caught; a plug-in that crashed may leave locks or memory damaged, so restart
+the player after a "[crashed]" message. File names containing spaces or
+commas are not listed (the plugin.ini list format cannot store them).
+
+Changes in 0.9904 (2026 fix)
+=============================================================================
+o modify_samples: the chain now runs in a private buffer (grown to at least
+  8 x each module's input + 8192 frames) instead of in the host's buffer.
+  At most 2 x the original sample count is written back to the host; any
+  surplus (tempo plug-ins slowing down) is carried over to the next block
+  (max. about 2 s). Fixes possible heap overruns of the input plug-in's
+  buffer; 0 or fewer samples than given are passed on as before.
+o modify_samples: a module's oversized return value is no longer ignored
+  (0.9903 kept the old count, which dropped or garbled audio).
+o fpu_guarded_call: x87/MMX/SSE state is checked and restored after every
+  call into a plug-in (EMMS if MMX state was left, FPU control word and
+  MXCSR restored), so one plug-in cannot spoil the next one's float maths.
+o Debug log: at most one line per second while playing with the sample
+  counts in/out of the host and of every module; FPU state changes logged.
+o quit: frees the new work buffers.
+o Version shown: "muchfx 0.9904 (2026 fix)".

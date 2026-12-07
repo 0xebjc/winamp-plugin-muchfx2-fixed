@@ -1,0 +1,4 @@
+; muchfx 0.9903 (2026 fix) - the only export, undecorated, cdecl
+LIBRARY dsp_muchfx.dll
+EXPORTS
+    winampDSPGetHeader2
