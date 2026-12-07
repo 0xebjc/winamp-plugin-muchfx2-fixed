@@ -1,11 +1,13 @@
-# muchfx 0.9904 (2026 fix) - cross-build of the 32-bit Winamp DSP plug-in
+# muchfx 0.9905 (2026 fix) - cross-build of the 32-bit Winamp DSP plug-in
 # with MinGW-w64 on Linux:   make        (output: build/dsp_muchfx.dll)
 #                            make check  (export/import/resource checks)
+#                            make skin   (redraw skins/muchfx_modern_skin.bmp)
 
 CROSS   ?= i686-w64-mingw32-
 CC      := $(CROSS)gcc
 WINDRES := $(CROSS)windres
 OBJDUMP := $(CROSS)objdump
+PYTHON  ?= python3
 
 # ANSI build (no UNICODE), -O2, all warnings.  -fno-omit-frame-pointer keeps
 # EBP frames so a crash dump can be walked without symbols.
@@ -32,7 +34,8 @@ $(OUT)/muchfx.o: src/muchfx.c include/dsp.h include/dspold.h include/resource.h 
 $(OUT)/guard.o: src/guard.c include/guard.h | $(OUT)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OUT)/muchfx_res.o: muchfx.rc include/resource.h skins/muchfx_main_skin.bmp skins/muchfx_fusion_skin.bmp | $(OUT)
+$(OUT)/muchfx_res.o: muchfx.rc include/resource.h skins/muchfx_main_skin.bmp \
+                     skins/muchfx_fusion_skin.bmp skins/muchfx_modern_skin.bmp | $(OUT)
 	$(WINDRES) -F pe-i386 -I. -Iinclude -o $@ $<
 
 $(OUT)/dsp_muchfx.dll: $(OBJS) dsp_muchfx.def
@@ -40,8 +43,14 @@ $(OUT)/dsp_muchfx.dll: $(OBJS) dsp_muchfx.def
 
 check: $(OUT)/dsp_muchfx.dll
 	$(OBJDUMP) -p $< | grep -E 'file format|DllCharacteristics|DLL Name|winampDSP'
+	$(WINDRES) -J coff -i $< -O rc | grep -E 'RT_BITMAP'
+
+# The modern skin is generated (tools/make_modern_skin.py, Pillow); the
+# .bmp is kept in the repository, so a normal build does not need Python.
+skin:
+	$(PYTHON) tools/make_modern_skin.py skins/muchfx_modern_skin.bmp
 
 clean:
 	rm -f $(OUT)/*.o $(OUT)/dsp_muchfx.dll
 
-.PHONY: all check clean
+.PHONY: all check clean skin

@@ -9,9 +9,11 @@
 //  0.9903 (2026 fix): robustness fixes for Winamp 5.66x and WACUP on
 //  Windows 10/11.  Every change is marked "2026:" and listed under
 //  "Changes in 0.9903" in dsp_muchfx.txt.
+//  0.9905: selectable skins (classic, fusion, modern); changes marked
+//  "0.9905:".
 // *****************************************
 
-#define PROGRAMNAME "muchfx 0.9904 (2026 fix)"
+#define PROGRAMNAME "muchfx 0.9905 (2026 fix)"
 
 // 2026: ANSI build on purpose (all strings below are char *), XP+ APIs.
 #undef UNICODE
@@ -54,6 +56,7 @@ static char inidir[MAX_PATH];			// 2026: Winamp settings dir (or plugindir)
 static char plugin_ini[MAX_PATH];
 static char legacy_ini[MAX_PATH];		// 2026: old location, read-only fallback
 static char cache_pic[MAX_PATH];
+static char setdir[MAX_PATH];			// 0.9905: folder of plugin.ini (settings folder)
 
 static HWND hwndWinamp = NULL;			// 2026: Winamp main window (validated)
 static HMODULE selfPin = NULL;			// 2026: extra reference held by the UI thread
@@ -78,10 +81,62 @@ static RECT clickMuch;
 
 static RECT muchrect;
 
-static HBITMAP hbmpSource;
-static HBRUSH hBrush1;
-static HBRUSH hBrush2;
+static HBITMAP hbmpSource;				// current skin bitmap (never drawn into)
+static HBRUSH hBrush1;					// list background of the current skin
+static HBRUSH hBrush2;					// selection bar of the current skin
 static HFONT hFont;
+
+// 0.9905: skins.  All skin bitmaps share one sprite layout (283 x 174, see
+// docs/TECHNICAL.md); what differs per skin is listed here.  The colours of
+// "classic" and "fusion" are the ones their bitmaps carried (pixels 13,21 /
+// 270,156 / 266,156), so those two look exactly as before.  "custom" is an
+// external dsp_muchfx_skin.bmp (optional colours in dsp_muchfx_skin.ini).
+struct skindef {
+	const char *key;		// value of "skin" in plugin.ini
+	const char *menu;		// text in the Skin menu
+	int bitmap;				// bitmap resource
+	BOOL fillList;			// TRUE: empty/unselected rows painted in listBg,
+							// FALSE: the bitmap's own display shows through
+	COLORREF listBg;		// list background (fillList only)
+	COLORREF selBg;			// selection bar
+	COLORREF text;			// entry switched on
+	COLORREF textSel;		// entry in the selection bar
+	COLORREF textOff;		// entry switched off (unticked)
+	COLORREF textBad;		// [crashed] / [not loaded]
+};
+
+#define SKIN_W			283		// size of every skin bitmap
+#define SKIN_H			174
+#define SKIN_CLASSIC	0
+#define SKIN_BUILTIN	3		// classic, fusion, modern (bitmap resources)
+#define SKIN_CUSTOM		3		// external file
+#define SKIN_COUNT		4
+
+#define CUSTOM_BMP		"dsp_muchfx_skin.bmp"
+#define CUSTOM_INI		"dsp_muchfx_skin.ini"
+
+static const struct skindef skinTab[SKIN_BUILTIN] = {
+	{ "classic", "&Classic", IDB_BITMAP, TRUE,
+		RGB(0, 0, 0), RGB(49, 49, 74),
+		RGB(0, 255, 0), RGB(0, 255, 0), RGB(0, 255, 0), RGB(0, 255, 0) },
+	{ "fusion", "&Fusion", IDB_BITMAP_FUSION, TRUE,
+		RGB(0, 0, 0), RGB(49, 49, 49),
+		RGB(247, 123, 8), RGB(247, 123, 8), RGB(247, 123, 8), RGB(247, 123, 8) },
+	{ "modern", "&Modern", IDB_BITMAP_MODERN, FALSE,
+		RGB(28, 61, 125), RGB(96, 130, 196),
+		RGB(196, 216, 255), RGB(255, 255, 255), RGB(138, 162, 210), RGB(255, 168, 160) },
+};
+
+// custom skin: defaults (classic colours) until its .ini says otherwise
+static const struct skindef customDefaults = { "custom", "C&ustom (" CUSTOM_BMP ")", 0, TRUE,
+		RGB(0, 0, 0), RGB(49, 49, 74),
+		RGB(0, 255, 0), RGB(0, 255, 0), RGB(0, 255, 0), RGB(0, 255, 0) };
+static struct skindef customDef;		// set by load_skin(SKIN_CUSTOM)
+
+static int skinCur = SKIN_CLASSIC;
+
+// one Skin menu id per skin (resource.h)
+typedef char skin_ids_match[(IDM_SKIN_LAST - IDM_SKIN_FIRST + 1 == SKIN_COUNT) ? 1 : -1];
 
 static BOOL windowshademode = FALSE;
 static BOOL windowfocus = TRUE;
@@ -222,16 +277,19 @@ struct muchbutton {
 	int yp;
 };
 
+// sx,sy size; x,y place in the window; xr,yr normal and xp,yp pressed
+// image in the skin bitmap.  0.9905: comments corrected to what each
+// button does (see WM_LBUTTONUP).
 struct muchbutton butTab[9] = {
-	{23, 18, 11, 86, 11, 86, 19, 156},		// UP
-	{23, 18, 34, 86, 34, 86, 42, 156},		// DOWN
-	{23, 18, 57, 86, 57, 86, 65, 156},		// ADD
-	{23, 18, 80, 86, 80, 86, 88, 156},		// DEL
-	{23, 18, 103, 86, 103, 86, 111, 156},	// CFG
+	{23, 18, 11, 86, 11, 86, 19, 156},		// + (Add)
+	{23, 18, 34, 86, 34, 86, 42, 156},		// - (Remove)
+	{23, 18, 57, 86, 57, 86, 65, 156},		// CFG
+	{23, 18, 80, 86, 80, 86, 88, 156},		// move down
+	{23, 18, 103, 86, 103, 86, 111, 156},	// move up
 	{23, 18, 208, 86, 208, 86, 134, 156},	// LOAD
 	{23, 18, 231, 86, 231, 86, 157, 156},	// SAVE
 	{47, 15, 143, 86, 143, 86, 180, 156},	// ABOUT
-	{ 9,  9, 264, 3, 264, 3, 1, 156},		// WINSHADE
+	{ 9,  9, 264, 3, 264, 3, 1, 156},		// WINSHADE (changed by windowshade())
 };
 
 
@@ -488,6 +546,7 @@ static void setup_paths(void)
 	else
 		scopy(sub, plugindir, sizeof(sub));
 
+	scopy(setdir, sub, sizeof(setdir));		// 0.9905
 	sfmt(plugin_ini, sizeof(plugin_ini), "%s\\plugin.ini", sub);
 	sfmt(cache_pic, sizeof(cache_pic), "%s\\dsp_mfx2.pic", sub);
 }
@@ -505,6 +564,297 @@ static void ini_put(const char *key, const char *val)
 {
 	if (!WritePrivateProfileStringA("MuchFX", key, val, plugin_ini))
 		dbg("cannot write %s to %s (error %lu)", key, plugin_ini, GetLastError());
+}
+
+// ---------------------------------------------------------------------
+// 0.9905: skins
+// ---------------------------------------------------------------------
+
+// The skin bitmap is only ever selected into short-lived memory DCs made
+// by skin_dc() and released by skin_dc_done() in the same function, all on
+// the UI thread; so whenever load_skin()/free_skin() run (UI thread, or
+// init()/quit() while no UI thread exists) it is selected nowhere.
+static HDC skin_dc(HDC ref, HGDIOBJ *old)
+{
+	HDC dc = CreateCompatibleDC(ref);
+
+	*old = NULL;
+	if (dc)
+		*old = SelectObject(dc, hbmpSource);
+	return dc;
+}
+
+static void skin_dc_done(HDC dc, HGDIOBJ old)
+{
+	if (!dc)
+		return;
+	if (old)
+		SelectObject(dc, old);		// deselect the skin bitmap
+	DeleteDC(dc);
+}
+
+static void free_skin(void)
+{
+	if (hbmpSource)
+		DeleteObject(hbmpSource);
+	if (hBrush1)
+		DeleteObject(hBrush1);
+	if (hBrush2)
+		DeleteObject(hBrush2);
+	hbmpSource = NULL;
+	hBrush1 = hBrush2 = NULL;
+}
+
+static const struct skindef *skin_def(int idx)
+{
+	return (idx == SKIN_CUSTOM) ? &customDef : &skinTab[idx];
+}
+
+// Folder holding dsp_muchfx_skin.bmp: the settings folder (where plugin.ini
+// is) wins over the folder of this DLL.  FALSE if neither has the file.
+static BOOL custom_skin_dir(char *dir, size_t size)
+{
+	const char *cand[2];
+	int i;
+
+	cand[0] = setdir;
+	cand[1] = plugindir;
+	for (i = 0; i < 2; i++)
+	{
+		char path[MAX_PATH + 32];
+		DWORD a;
+
+		if (!cand[i][0])
+			continue;
+		sfmt(path, sizeof(path), "%s\\%s", cand[i], CUSTOM_BMP);
+		a = GetFileAttributesA(path);
+		if (a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY))
+		{
+			scopy(dir, cand[i], size);
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// Checks the file header of a custom skin: a Windows BMP of exactly
+// SKIN_W x SKIN_H, uncompressed, 8, 24 or 32 bits per pixel.
+static BOOL custom_bmp_ok(const char *path)
+{
+	BITMAPFILEHEADER fh;
+	BITMAPINFOHEADER ih;
+	DWORD got = 0;
+	BOOL read = FALSE, ok = FALSE;
+	HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+
+	if (h == INVALID_HANDLE_VALUE)
+	{
+		dbg("custom skin %s: cannot open (error %lu)", path, GetLastError());
+		return FALSE;
+	}
+	memset(&fh, 0, sizeof(fh));
+	memset(&ih, 0, sizeof(ih));
+	if (ReadFile(h, &fh, sizeof(fh), &got, NULL) && got == sizeof(fh) &&
+		ReadFile(h, &ih, sizeof(ih), &got, NULL) && got == sizeof(ih))
+		read = TRUE;
+	CloseHandle(h);
+
+	if (read)
+		ok = fh.bfType == 0x4D42 && ih.biSize >= sizeof(BITMAPINFOHEADER) &&
+			ih.biWidth == SKIN_W && (ih.biHeight == SKIN_H || ih.biHeight == -SKIN_H) &&
+			ih.biPlanes == 1 &&
+			((ih.biCompression == BI_RGB &&
+				(ih.biBitCount == 8 || ih.biBitCount == 24 || ih.biBitCount == 32)) ||
+			 (ih.biCompression == BI_BITFIELDS && ih.biBitCount == 32));
+	if (!ok)
+		dbg("custom skin %s ignored: needs an uncompressed %dx%d BMP with 8, 24 or "
+			"32 bits per pixel (file: %s%ldx%ld, %u bpp, compression %lu)", path,
+			SKIN_W, SKIN_H, (read && fh.bfType == 0x4D42) ? "" : "not a BMP, ",
+			(long) ih.biWidth, (long) ih.biHeight, (unsigned) ih.biBitCount,
+			(unsigned long) ih.biCompression);
+	return ok;
+}
+
+// "r,g,b" from the custom skin's .ini, else def
+static COLORREF ini_colour(const char *file, const char *key, COLORREF def)
+{
+	char buf[64];
+	int r, g, b;
+
+	GetPrivateProfileStringA("skin", key, "", buf, sizeof(buf), file);
+	if (sscanf(buf, "%d , %d , %d", &r, &g, &b) == 3 &&
+		r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255)
+		return RGB(r, g, b);
+	return def;
+}
+
+// Loads dsp_muchfx_skin.bmp (validated) and its colours into *bmp / *def.
+static BOOL load_custom(HBITMAP *bmp, struct skindef *def)
+{
+	char dir[MAX_PATH], path[MAX_PATH + 32], ini[MAX_PATH + 32];
+	BITMAP bm;
+
+	*bmp = NULL;
+	*def = customDefaults;
+	if (!custom_skin_dir(dir, sizeof(dir)))
+	{
+		dbg("custom skin: no %s in %s or %s", CUSTOM_BMP, setdir, plugindir);
+		return FALSE;
+	}
+	sfmt(path, sizeof(path), "%s\\%s", dir, CUSTOM_BMP);
+	sfmt(ini, sizeof(ini), "%s\\%s", dir, CUSTOM_INI);
+	if (!custom_bmp_ok(path))
+		return FALSE;
+
+	*bmp = (HBITMAP) LoadImageA(NULL, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+	if (*bmp && (!GetObjectA(*bmp, sizeof(bm), &bm) ||
+		bm.bmWidth != SKIN_W || bm.bmHeight != SKIN_H))
+	{
+		DeleteObject(*bmp);
+		*bmp = NULL;
+	}
+	if (!*bmp)
+	{
+		dbg("custom skin %s: LoadImage failed (error %lu)", path, GetLastError());
+		return FALSE;
+	}
+
+	// optional colours; a missing file or key keeps the default
+	def->fillList = GetPrivateProfileIntA("skin", "fill_list", def->fillList, ini) != 0;
+	def->listBg = ini_colour(ini, "list_bg", def->listBg);
+	def->selBg = ini_colour(ini, "selected_bg", def->selBg);
+	def->text = ini_colour(ini, "text", def->text);
+	def->textSel = ini_colour(ini, "selected_text", def->textSel);
+	def->textOff = ini_colour(ini, "unticked_text", def->textOff);
+	def->textBad = ini_colour(ini, "crashed_text", def->textBad);
+	dbg("custom skin: %s (colours from %s)", path, ini);
+	return TRUE;
+}
+
+// Loads skin 'idx' (bitmap and the two list brushes).  The new objects are
+// created first; the old ones are deleted only when all three exist, so a
+// failure leaves the current skin in place.
+static BOOL load_skin(int idx)
+{
+	HBITMAP bmp = NULL;
+	HBRUSH b1, b2;
+	struct skindef cdef;
+	const struct skindef *d;
+
+	if (idx < 0 || idx >= SKIN_COUNT)
+		idx = SKIN_CLASSIC;
+
+	if (idx == SKIN_CUSTOM)
+	{
+		if (!load_custom(&bmp, &cdef))
+			return FALSE;
+		d = &cdef;
+	}
+	else
+	{
+		d = &skinTab[idx];
+		bmp = LoadBitmap(g_hInst, MAKEINTRESOURCE(d->bitmap));
+	}
+	b1 = CreateSolidBrush(d->listBg);
+	b2 = CreateSolidBrush(d->selBg);
+	if (!bmp || !b1 || !b2)
+	{
+		dbg("skin %s: cannot load (bitmap %p)", d->key, (void *) bmp);
+		if (bmp)
+			DeleteObject(bmp);
+		if (b1)
+			DeleteObject(b1);
+		if (b2)
+			DeleteObject(b2);
+		return FALSE;
+	}
+
+	free_skin();
+	hbmpSource = bmp;
+	hBrush1 = b1;
+	hBrush2 = b2;
+	if (idx == SKIN_CUSTOM)
+		customDef = cdef;
+	skinCur = idx;
+	return TRUE;
+}
+
+// skin named in plugin.ini ("skin" = classic | fusion | modern | custom),
+// else classic
+static int skin_from_ini(void)
+{
+	char name[32];
+	int i;
+
+	ini_get("skin", name, sizeof(name));
+	for (i = 0; i < SKIN_BUILTIN; i++)
+		if (!lstrcmpiA(name, skinTab[i].key))
+			return i;
+	if (!lstrcmpiA(name, customDefaults.key))
+		return SKIN_CUSTOM;
+	return SKIN_CLASSIC;
+}
+
+// Skin menu choice: load, repaint and remember.  Choosing "custom" again
+// reloads the file.  UI thread only.
+static void set_skin(HWND hwnd, int idx)
+{
+	if (idx < 0 || idx >= SKIN_COUNT || (idx == skinCur && idx != SKIN_CUSTOM))
+		return;
+	if (!load_skin(idx))
+	{
+		MessageBeep(MB_ICONEXCLAMATION);
+		return;
+	}
+	dbg("skin: %s", skin_def(idx)->key);
+	ini_put("skin", skin_def(idx)->key);
+	RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
+}
+
+// Right-click menu of the stacker window: Skin > Classic / Fusion / Modern
+// [/ Custom, only when dsp_muchfx_skin.bmp exists or is in use].
+// pt in screen coordinates.  UI thread only.
+static void skin_menu(HWND hwnd, POINT pt)
+{
+	HMENU menu = CreatePopupMenu();
+	HMENU sub = CreatePopupMenu();
+	char dir[MAX_PATH];
+	int i, n, cmd;
+
+	if (!menu || !sub)
+	{
+		if (sub)
+			DestroyMenu(sub);
+		if (menu)
+			DestroyMenu(menu);
+		return;
+	}
+	n = SKIN_BUILTIN;
+	if (skinCur == SKIN_CUSTOM || custom_skin_dir(dir, sizeof(dir)))
+		n = SKIN_COUNT;		// custom is the last entry
+	for (i = 0; i < n; i++)
+		AppendMenuA(sub, MF_STRING, IDM_SKIN_FIRST + i,
+			(i == SKIN_CUSTOM) ? customDefaults.menu : skinTab[i].menu);
+	if (skinCur < n)
+		CheckMenuRadioItem(sub, IDM_SKIN_FIRST, IDM_SKIN_FIRST + n - 1,
+			IDM_SKIN_FIRST + skinCur, MF_BYCOMMAND);
+	if (!AppendMenuA(menu, MF_POPUP, (UINT_PTR) sub, "&Skin"))
+	{
+		DestroyMenu(sub);
+		DestroyMenu(menu);
+		return;
+	}
+
+	// the usual dance so the menu closes when the user clicks elsewhere
+	SetForegroundWindow(hwnd);
+	cmd = (int) TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+		pt.x, pt.y, 0, hwnd, NULL);
+	PostMessageA(hwnd, WM_NULL, 0, 0);
+	DestroyMenu(menu);		// destroys the sub-menu too
+
+	if (cmd >= IDM_SKIN_FIRST && cmd < IDM_SKIN_FIRST + n)
+		set_skin(hwnd, cmd - IDM_SKIN_FIRST);
 }
 
 // 2026: waits for a handle while still answering messages SENT to this
@@ -1378,10 +1728,10 @@ void windowshade(HWND hDlg)
 
 	HDC hdcSource;
 	HDC hdcDest;
+	HGDIOBJ oldBmp;
 
 	hdcDest = GetWindowDC(hDlg);
-	hdcSource = CreateCompatibleDC(hdcDest);
-	SelectObject(hdcSource, hbmpSource);	
+	hdcSource = skin_dc(hdcDest, &oldBmp);	// 0.9905
 
 	if (windowshademode)
 	{
@@ -1404,7 +1754,7 @@ void windowshade(HWND hDlg)
 			SRCCOPY);
 	}
 
-	DeleteDC(hdcSource); 
+	skin_dc_done(hdcSource, oldBmp); 
 	ReleaseDC(hDlg, hdcDest);
 	
 	if (windowshademode)
@@ -1452,10 +1802,10 @@ void DrawButton(int butnum, BOOL pressed)
 {
 	HDC hdcSource;
 	HDC hdcDest;
+	HGDIOBJ oldBmp;
 	
 	hdcDest = GetWindowDC(mainDialog);
-	hdcSource = CreateCompatibleDC(hdcDest);
-	SelectObject(hdcSource, hbmpSource);	
+	hdcSource = skin_dc(hdcDest, &oldBmp);	// 0.9905
 
 	if (pressed)
 	{
@@ -1478,7 +1828,7 @@ void DrawButton(int butnum, BOOL pressed)
 			SRCCOPY);
 	}
 
-	DeleteDC(hdcSource); 
+	skin_dc_done(hdcSource, oldBmp); 
 	ReleaseDC(mainDialog, hdcDest);
 }
 
@@ -1817,7 +2167,7 @@ int init(struct winampDSPModule *this_mod)
 	if (mainThreadHandle == NULL)
 	{
 		char legacy_pic[MAX_PATH + 16];
-		HDC hdcSource;
+		int skin;
 
 		hwndWinamp = find_winamp(this_mod->hwndParent);
 		setup_paths();
@@ -1841,10 +2191,13 @@ int init(struct winampDSPModule *this_mod)
 		if (lstrcmpiA(legacy_pic, cache_pic) != 0)
 			loadcache(legacy_pic);
 
-		hbmpSource = LoadBitmap(g_hInst, MAKEINTRESOURCE(IDB_BITMAP));
+		// 0.9905: the skin chosen in plugin.ini, classic if that fails;
+		// the list colours come from skinTab[] (were read from the bitmap)
+		skin = skin_from_ini();
+		dbg("skin: %s", (skin == SKIN_CUSTOM) ? customDefaults.key : skinTab[skin].key);
 		hFont = CreateFont(13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 			VARIABLE_PITCH | FF_SWISS, "Arial");
-		if (!hbmpSource)
+		if (!load_skin(skin) && (skin == SKIN_CLASSIC || !load_skin(SKIN_CLASSIC)))
 		{
 			dbg("skin bitmap missing - init failed");
 			removecache();
@@ -1853,13 +2206,6 @@ int init(struct winampDSPModule *this_mod)
 			hFont = NULL;
 			return 1;
 		}
-
-		// 2026: a memory DC is enough to read the two skin colours
-		hdcSource = CreateCompatibleDC(NULL);
-		SelectObject(hdcSource, hbmpSource);
-		hBrush1 = CreateSolidBrush(GetPixel(hdcSource, 13, 21));
-		hBrush2 = CreateSolidBrush(GetPixel(hdcSource, 270, 156));
-		DeleteDC(hdcSource);
 
 		// 2026: the UI thread holds its own reference on this DLL, so the
 		// code cannot be unloaded under its window procedure, hook or Add
@@ -1968,12 +2314,8 @@ void quit(struct winampDSPModule *this_mod)
 	LeaveCriticalSection(&chainLock);
 
 	DeleteObject(hFont);
-	DeleteObject(hBrush1);
-	DeleteObject(hBrush2);
-	DeleteObject(hbmpSource);
 	hFont = NULL;
-	hBrush1 = hBrush2 = NULL;
-	hbmpSource = NULL;
+	free_skin();		// 0.9905: bitmap and list brushes
 
 	dbg("quit: done");
 }
@@ -2339,12 +2681,12 @@ LRESULT CALLBACK GetMain(
 		{
 			HDC hdcSource;
 			HDC hdcDest;
+			HGDIOBJ oldBmp;
 
 			windowfocus = TRUE;
 
 			hdcDest = GetWindowDC(hDlg);
-			hdcSource = CreateCompatibleDC(hdcDest);
-			SelectObject(hdcSource, hbmpSource);	
+			hdcSource = skin_dc(hdcDest, &oldBmp);	// 0.9905
 
 			BitBlt(hdcDest,
 				0,
@@ -2354,7 +2696,7 @@ LRESULT CALLBACK GetMain(
 				0, windowshademode ? 128 : 0, 
 				SRCCOPY);
 
-			DeleteDC(hdcSource); 
+			skin_dc_done(hdcSource, oldBmp); 
 			ReleaseDC(hDlg, hdcDest);
 		}
 		break;
@@ -2362,12 +2704,12 @@ LRESULT CALLBACK GetMain(
 		{
 			HDC hdcSource;
 			HDC hdcDest;
+			HGDIOBJ oldBmp;
 
 			windowfocus = FALSE;
 
 			hdcDest = GetWindowDC(hDlg);
-			hdcSource = CreateCompatibleDC(hdcDest);
-			SelectObject(hdcSource, hbmpSource);	
+			hdcSource = skin_dc(hdcDest, &oldBmp);	// 0.9905
 
 			BitBlt(hdcDest,
 				0,
@@ -2377,7 +2719,7 @@ LRESULT CALLBACK GetMain(
 				0, windowshademode ? 142 : 116,
 				SRCCOPY);
 
-			DeleteDC(hdcSource); 
+			skin_dc_done(hdcSource, oldBmp); 
 			ReleaseDC(hDlg, hdcDest);
 		}
 		break;
@@ -3013,6 +3355,10 @@ LRESULT CALLBACK GetMain(
 		return 0;
 
 	case WM_PAINT:
+		// 0.9905: the list is composed in a back buffer; the skin bitmap
+		// itself is no longer drawn into (it was used as the buffer before,
+		// which needed a fresh copy on every skin switch).  For the classic
+		// and fusion skins the result is the same as in 0.9904.
 		{
 			PAINTSTRUCT ps;
 			HDC hdcDest;
@@ -3020,9 +3366,9 @@ LRESULT CALLBACK GetMain(
 			if ((hdcDest = BeginPaint(hDlg,&ps)) != NULL)
 			{
 				HDC hdcSource;
+				HGDIOBJ oldBmp;
 
-				hdcSource = CreateCompatibleDC(hdcDest);
-				SelectObject(hdcSource, hbmpSource);
+				hdcSource = skin_dc(hdcDest, &oldBmp);
 
 				if (windowfocus)
 				{
@@ -3047,102 +3393,156 @@ LRESULT CALLBACK GetMain(
 
 				if (!windowshademode)
 				{					
+					const struct skindef *sk = skin_def(skinCur);
 					struct modlisttype *temp = modlist;
+					HDC hdcBuf = CreateCompatibleDC(hdcDest);
+					HBITMAP hbmBuf = CreateCompatibleBitmap(hdcDest, 275, 116);
 					RECT r;
 					int counter;
-	
-					counter = scrollstart;
-					while (temp && counter--)		// 2026: bounded walk
-						temp = temp->next;
 
-					BitBlt(hdcSource,
-						0,
-						12,
-						275, 104,
-						hdcSource,
-						0, 12,
-						SRCCOPY);
-
-					SelectObject(hdcSource, hFont);
-					SetBkMode(hdcSource, TRANSPARENT);
-					SetTextColor(hdcSource, GetPixel(hdcSource, 266, 156));
-					SetTextAlign(hdcSource, TA_TOP | TA_LEFT);
-
-					for (counter = 0; counter <= 3; counter++)
+					if (hdcBuf && hbmBuf)
 					{
-						r.top = 22 + counter * 13;
-						r.bottom = 35 + counter * 13;
-						r.left = 11;
-						r.right = 255;
+						HGDIOBJ oldBuf = SelectObject(hdcBuf, hbmBuf);
+						HGDIOBJ oldFont;
 
-						if (counter >= (scrollcount - scrollstart) || !temp)
-							FillRect(hdcSource, &r, hBrush1);
-						else
-						{
-							FillRect(hdcSource, &r, (counter == (scrollindex - scrollstart)) ? hBrush2 : hBrush1);
-		
-							BitBlt(hdcSource,
-								16,
-								23 + counter * 13,
-								11, 11,
-								hdcSource,
-								// 2026: crashed/unloaded modules are shown switched off
-								243 + 12 * ((temp->dllModuleEn && temp->ready && !temp->crashed) ? 1 : 0), 156,
-								SRCCOPY);
-
-							r.left = 32;
-
-							// 2026: paint our own copy of the description: the
-							// plug-in's string may be gone (crashed/unloaded)
-							{
-								char label[300];
-
-								sfmt(label, sizeof(label), "%s%s",
-									temp->crashed ? "[crashed] " : (!temp->ready ? "[not loaded] " : ""),
-									temp->description);
-								ExtTextOut(hdcSource, 32, 22 + counter * 13,
-									ETO_CLIPPED,
-									&r,
-									label,
-									(UINT) strlen(label), NULL);
-							}
-
+						counter = scrollstart;
+						while (temp && counter--)		// 2026: bounded walk
 							temp = temp->next;
+
+						BitBlt(hdcBuf,
+							0,
+							12,
+							275, 104,
+							hdcSource,
+							0, 12,
+							SRCCOPY);
+
+						oldFont = SelectObject(hdcBuf, hFont);
+						SetBkMode(hdcBuf, TRANSPARENT);
+						SetTextAlign(hdcBuf, TA_TOP | TA_LEFT);
+
+						for (counter = 0; counter <= 3; counter++)
+						{
+							r.top = 22 + counter * 13;
+							r.bottom = 35 + counter * 13;
+							r.left = 11;
+							r.right = 255;
+
+							if (counter >= (scrollcount - scrollstart) || !temp)
+							{
+								if (sk->fillList)
+									FillRect(hdcBuf, &r, hBrush1);
+							}
+							else
+							{
+								BOOL sel = (counter == (scrollindex - scrollstart));
+								BOOL bad = temp->crashed || !temp->ready;
+
+								if (sel)
+									FillRect(hdcBuf, &r, hBrush2);
+								else if (sk->fillList)
+									FillRect(hdcBuf, &r, hBrush1);
+			
+								BitBlt(hdcBuf,
+									16,
+									23 + counter * 13,
+									11, 11,
+									hdcSource,
+									// 2026: crashed/unloaded modules are shown switched off
+									243 + 12 * ((temp->dllModuleEn && temp->ready && !temp->crashed) ? 1 : 0), 156,
+									SRCCOPY);
+
+								r.left = 32;
+
+								// 0.9905: text colour per skin and state
+								SetTextColor(hdcBuf, bad ? sk->textBad : sel ? sk->textSel :
+									temp->dllModuleEn ? sk->text : sk->textOff);
+
+								// 2026: paint our own copy of the description: the
+								// plug-in's string may be gone (crashed/unloaded)
+								{
+									char label[300];
+
+									sfmt(label, sizeof(label), "%s%s",
+										temp->crashed ? "[crashed] " : (!temp->ready ? "[not loaded] " : ""),
+										temp->description);
+									ExtTextOut(hdcBuf, 32, 22 + counter * 13,
+										ETO_CLIPPED,
+										&r,
+										label,
+										(UINT) strlen(label), NULL);
+								}
+
+								temp = temp->next;
+							}
 						}
-					}
 		
-					BitBlt(hdcSource,
-						260,
-						18,
-						8, 61,
-						hdcSource,
-						275, 18, 
-						SRCCOPY);
+						BitBlt(hdcBuf,
+							260,
+							18,
+							8, 61,
+							hdcSource,
+							275, 18, 
+							SRCCOPY);
 
-					BitBlt(hdcSource,
-						260,
-						20 + ( (scrollcount <= 4) ? 0 : 
-							(scrollstart > (scrollcount - 4)) ? 40 :
-							40 * (scrollstart) / (scrollcount - 4)
-								),
-						8, 18,
-						hdcSource,
-						scrollbarenable ? 235 : 227, 156,
-						SRCCOPY);
+						BitBlt(hdcBuf,
+							260,
+							20 + ( (scrollcount <= 4) ? 0 : 
+								(scrollstart > (scrollcount - 4)) ? 40 :
+								40 * (scrollstart) / (scrollcount - 4)
+									),
+							8, 18,
+							hdcSource,
+							scrollbarenable ? 235 : 227, 156,
+							SRCCOPY);
 
-					BitBlt(hdcDest,
-						0,
-						12,
-						275, 104,
-						hdcSource,
-						0, 12,
-						SRCCOPY);
+						BitBlt(hdcDest,
+							0,
+							12,
+							275, 104,
+							hdcBuf,
+							0, 12,
+							SRCCOPY);
+
+						SelectObject(hdcBuf, oldFont);
+						SelectObject(hdcBuf, oldBuf);
+					}
+					if (hdcBuf)
+						DeleteDC(hdcBuf);
+					if (hbmBuf)
+						DeleteObject(hbmBuf);
 				}
 	
-				DeleteDC(hdcSource); 				
+				skin_dc_done(hdcSource, oldBmp); 				
 
 				EndPaint(hDlg,&ps);
 			}
+		}
+		return 0;
+
+	case WM_CONTEXTMENU:		// 0.9905: Skin menu
+		// not while a button, the list, the scroll bar or the window is
+		// being dragged (the mouse is captured then)
+		if (GetCapture() == hDlg || buttonpress || windowmove ||
+			scrollenable || scrollbarenable)
+			return 0;
+		{
+			POINT pt;
+
+			if (lParam == (LPARAM) -1)		// Shift+F10 / menu key
+			{
+				RECT wr;
+
+				GetWindowRect(hDlg, &wr);
+				pt.x = wr.left + 12;
+				pt.y = wr.top + 12;
+			}
+			else
+			{
+				pt.x = (short) LOWORD(lParam);	// signed: multi-monitor
+				pt.y = (short) HIWORD(lParam);
+			}
+			skin_menu(hDlg, pt);
 		}
 		return 0;
 	

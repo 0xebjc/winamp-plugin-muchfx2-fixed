@@ -29,7 +29,8 @@
 #define IDB_BITMAP_LEFT                 130
 #define IDI_ICON                        133
 #define IDB_BITMAP                      138
-#define IDB_BITMAP_FUSION               139  // 2026: unused alternative skin
+#define IDB_BITMAP_FUSION               139  // 0.9905: "fusion" skin
+#define IDB_BITMAP_MODERN               140  // 0.9905: "modern" skin
 #define IDC_LIST                        1004
 #define IDC_SCROLL                      1006
 #define IDC_BUTTONCANCEL                1007
@@ -58,13 +59,15 @@
 #define IDC_BUTTONSCRLDOWN              40016
 #define IDC_BUTTONMOVEDOWN              40017
 #define IDC_BUTTONMOVEUP                40018
+#define IDM_SKIN_FIRST                  40019  // 0.9905: Skin menu, one id per skin
+#define IDM_SKIN_LAST                   40022
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        139
-#define _APS_NEXT_COMMAND_VALUE         40019
+#define _APS_NEXT_RESOURCE_VALUE        141
+#define _APS_NEXT_COMMAND_VALUE         40023
 #define _APS_NEXT_CONTROL_VALUE         1025
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

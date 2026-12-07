@@ -33,7 +33,7 @@ LANGUAGE LANG_SPANISH, 0xB
 IDD_DIALOGABOUT DIALOGEX 0, 0, 186, 198
 STYLE DS_MODALFRAME | DS_SETFOREGROUND | WS_POPUP | WS_VISIBLE | WS_CAPTION | 
     WS_SYSMENU
-CAPTION "About muchfx 0.9904 (2026 fix)"
+CAPTION "About muchfx 0.9905 (2026 fix)"
 FONT 8, "MS Sans Serif"
 BEGIN
     DEFPUSHBUTTON   "OK",IDCANCEL,8,183,171,14
@@ -157,8 +157,9 @@ END
 //
 
 IDB_BITMAP              BITMAP  DISCARDABLE     "skins/muchfx_main_skin.bmp"
-// 2026: alternative skin shipped with the source; not used by the code
+// 0.9905: the three skins (right-click the stacker window, Skin)
 IDB_BITMAP_FUSION       BITMAP  DISCARDABLE     "skins/muchfx_fusion_skin.bmp"
+IDB_BITMAP_MODERN       BITMAP  DISCARDABLE     "skins/muchfx_modern_skin.bmp"
 #endif    // Spanish (Castilian) (unknown sub-lang: 0xB) resources
 /////////////////////////////////////////////////////////////////////////////
 

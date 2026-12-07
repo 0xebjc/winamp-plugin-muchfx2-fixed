@@ -2,3 +2,12 @@
 build/
 release/
 *.o
+
+# Your own skin experiments (tools/make_skin_from_winamp_modern.py and others)
+skins/local/
+*.local.bmp
+dsp_muchfx_skin.bmp
+dsp_muchfx_skin.ini
+# ...except the ready-made skin that is part of this repository
+!skins/winamp-modern-match/dsp_muchfx_skin.bmp
+!skins/winamp-modern-match/dsp_muchfx_skin.ini

@@ -24,7 +24,7 @@ Tested on Windows 11 with:
 
 1. Start the player and open **Preferences** (Ctrl+P).
 2. Go to **Plug-ins**, then **DSP/Effect**.
-3. Select **muchfx 0.9904 (2026 fix)**. A small MuchFX² window appears.
+3. Select **muchfx 0.9905 (2026 fix)**. A small MuchFX² window appears.
 4. In that window press **+** to add an effect. Pick one from the list and press OK.
 5. Repeat for each effect you want. They run from top to bottom.
 
@@ -35,6 +35,30 @@ In the MuchFX² window you can also:
 - open an effect's own settings with **CFG**
 - remove an effect with **-**
 - save and load a chain with **SAVE** and **LOAD**
+
+## Skins
+
+Right-click the MuchFX² window and pick **Skin > Classic**, **Fusion** or
+**Modern**. The change shows at once and is remembered. Classic is the default.
+
+| Modern | Classic |
+|---|---|
+| ![Modern skin](docs/skin-modern.png) | ![Classic skin](docs/skin-classic.png) |
+
+### Winamp Modern match (extra skin)
+
+![Winamp Modern match skin](docs/skin-winamp-modern-match.png)
+
+A closer match to the player's own Winamp Modern skin, built from that skin's
+artwork. It is not inside the DLL; to use it:
+
+1. Copy `dsp_muchfx_skin.bmp` and `dsp_muchfx_skin.ini` from
+   [skins/winamp-modern-match](skins/winamp-modern-match) into the player's
+   `Plugins` folder, beside `dsp_muchfx.dll`.
+2. Right-click the MuchFX² window and pick **Skin > Custom**.
+
+Any skin bitmap named `dsp_muchfx_skin.bmp` works the same way, so you can make
+your own. Format: [docs/TECHNICAL.md](docs/TECHNICAL.md#external-skin-custom).
 
 ## Good to know
 
@@ -74,6 +98,12 @@ What was broken, what was changed and how to build it from source:
 - **Nehal Mistry** continued it as the open-source *muchfx* (2003):
   https://sourceforge.net/projects/muchfx/
 - **0xEBJC**: the 2026 fixes here.
+- **Sven Kistner** made the *Winamp Modern* skin ("Winamp5 Base Skin") that
+  ships with Winamp. The extra skin in `skins/winamp-modern-match` is built from
+  its artwork, following the note in that skin's `skin.xml`: "Please feel free
+  to use this skin as a reference point to build your new Winamp5 skins."
 
 This is not the original authors' work and is not endorsed by them.
-BSD licence, the same as muchfx 0.9902: see [LICENSE](LICENSE).
+BSD licence, the same as muchfx 0.9902: see [LICENSE](LICENSE). The licence
+covers the code and the three built-in skins; the artwork in
+`skins/winamp-modern-match` remains its authors'.
