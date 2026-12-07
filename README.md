@@ -13,12 +13,19 @@ Tested on Windows 11 with:
 
 ## Install
 
-1. Download `dsp_muchfx.dll` from the [Releases](../../releases) page.
+1. Download `dsp_muchfx_0.9905.7z` from the [Releases](../../releases) page.
 2. Close Winamp / WACUP.
-3. Open the player's `Plugins` folder, usually
-   `C:\Program Files (x86)\Winamp\Plugins` or `C:\Program Files (x86)\WACUP\Plugins`.
-4. If there is an older `dsp_mfx2.dll` or `dsp_muchfx.dll` in it, delete it.
-5. Copy the new `dsp_muchfx.dll` in.
+3. Extract the archive into the player's own folder, usually
+   `C:\Program Files (x86)\Winamp` or `C:\Program Files (x86)\WACUP`.
+   Everything in it is inside a `Plugins` folder, so the files land in the
+   player's `Plugins` folder. Say yes if Windows asks for administrator
+   permission or whether to replace files.
+4. If there is an older `dsp_mfx2.dll` in the `Plugins` folder, delete it.
+
+Windows 11 opens `.7z` files itself; on older Windows use [7-Zip](https://www.7-zip.org).
+
+The archive holds `dsp_muchfx.dll`, the extra *Winamp Modern match* skin
+(two `dsp_muchfx_skin` files), the notes (`dsp_muchfx.txt`) and the licence.
 
 ## Use
 
@@ -50,12 +57,8 @@ Right-click the MuchFX² window and pick **Skin > Classic**, **Fusion** or
 ![Winamp Modern match skin](docs/skin-winamp-modern-match.png)
 
 A closer match to the player's own Winamp Modern skin, built from that skin's
-artwork. It is not inside the DLL; to use it:
-
-1. Copy `dsp_muchfx_skin.bmp` and `dsp_muchfx_skin.ini` from
-   [skins/winamp-modern-match](skins/winamp-modern-match) into the player's
-   `Plugins` folder, beside `dsp_muchfx.dll`.
-2. Right-click the MuchFX² window and pick **Skin > Custom**.
+artwork. It comes with the download (the two `dsp_muchfx_skin` files beside
+`dsp_muchfx.dll`): right-click the MuchFX² window and pick **Skin > Custom**.
 
 Any skin bitmap named `dsp_muchfx_skin.bmp` works the same way, so you can make
 your own. Format: [docs/TECHNICAL.md](docs/TECHNICAL.md#external-skin-custom).

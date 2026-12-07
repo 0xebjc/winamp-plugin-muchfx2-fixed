@@ -2,12 +2,15 @@
 # with MinGW-w64 on Linux:   make        (output: build/dsp_muchfx.dll)
 #                            make check  (export/import/resource checks)
 #                            make skin   (redraw skins/muchfx_modern_skin.bmp)
+#                            make dist   (release/dsp_muchfx_$(VERSION).7z, the download)
 
 CROSS   ?= i686-w64-mingw32-
 CC      := $(CROSS)gcc
 WINDRES := $(CROSS)windres
 OBJDUMP := $(CROSS)objdump
 PYTHON  ?= python3
+SEVENZIP ?= 7z
+VERSION := 0.9905
 
 # ANSI build (no UNICODE), -O2, all warnings.  -fno-omit-frame-pointer keeps
 # EBP frames so a crash dump can be walked without symbols.
@@ -50,7 +53,26 @@ check: $(OUT)/dsp_muchfx.dll
 skin:
 	$(PYTHON) tools/make_modern_skin.py skins/muchfx_modern_skin.bmp
 
+# The download: one archive to extract into the player's own folder (the one
+# that holds winamp.exe or wacup.exe). Everything in it is under Plugins/.
+DIST    := release/dsp_muchfx_$(VERSION).7z
+STAGE   := $(OUT)/dist
+
+dist: $(OUT)/dsp_muchfx.dll
+	rm -rf $(STAGE) $(DIST)
+	mkdir -p $(STAGE)/Plugins release
+	cp $(OUT)/dsp_muchfx.dll $(STAGE)/Plugins/
+	cp skins/winamp-modern-match/dsp_muchfx_skin.bmp $(STAGE)/Plugins/
+	cp skins/winamp-modern-match/dsp_muchfx_skin.ini $(STAGE)/Plugins/
+	cp docs/dsp_muchfx.txt $(STAGE)/Plugins/
+	cat LICENSE > $(STAGE)/Plugins/dsp_muchfx_license.txt
+	printf '\n\n' >> $(STAGE)/Plugins/dsp_muchfx_license.txt
+	tr -d '\r' < skins/winamp-modern-match/README.txt >> $(STAGE)/Plugins/dsp_muchfx_license.txt
+	sed -i 's/$$/\r/' $(STAGE)/Plugins/dsp_muchfx_license.txt
+	cd $(STAGE) && $(SEVENZIP) a -t7z -mx=9 ../../$(DIST) Plugins
+	rm -rf $(STAGE)
+
 clean:
 	rm -f $(OUT)/*.o $(OUT)/dsp_muchfx.dll
 
-.PHONY: all check clean skin
+.PHONY: all check clean dist skin
